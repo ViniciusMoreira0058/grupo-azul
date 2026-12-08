@@ -501,6 +501,16 @@
       catch (e) { console.warn("011 ainda não rodou?", e); falta011 = true; D = { obras: [] } }
       splashHide();
     } else dados();
+    // como no modelo: o link já abre dentro da obra (a mais recente), na aba Equipe e serviços
+    if (!falta011) {
+      if (!D.obras.length) {
+        const o = novaObra("Obra 01", null); o.cliNome = ""; o.rec = []; o.autor = pessoa.nome; o.autorTel = pessoa.tel;
+        if (DEMO) { D.obras.push(o); salvar() }
+        else { try { o.id = null; o.id = await rpcSalvar(o); D.obras.push(o); snap[o.id] = JSON.stringify(o) } catch (e) { console.error(e) } }
+      }
+      const ult = D.obras[D.obras.length - 1];
+      if (ult) { aberta = ult.id; aba = "serv" }
+    }
     go("prc");
   }
 
