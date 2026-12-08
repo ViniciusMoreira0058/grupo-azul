@@ -144,11 +144,15 @@
     dados();
     if (PUBM && !DEMO && falta011) { $("#main").innerHTML = `<div class="card" style="max-width:520px;margin:40px auto"><h2>Quase pronto</h2><p class="s" style="margin:6px 0 0">Esta ferramenta ainda está sendo preparada pelo Grupo Azul. Tente de novo mais tarde.</p></div>`; return }
     if (!DEMO && !PUBM && falta010) { $("#main").innerHTML = head("Precificação e medição", "Orçamento e medição das obras") + `<div class="card"><h2>Quase pronto</h2><p class="s" style="margin:6px 0 0">Para usar esta parte, rode o arquivo <b>010_medicoes.sql</b> no SQL Editor do Supabase.</p></div>`; return }
+    // no link público não há tela de resumo: fica sempre dentro de uma obra (troca pelo seletor)
+    if (PUBM && !(aberta && D.obras.find(x => x.id === aberta)) && D.obras.length) { aberta = D.obras[D.obras.length - 1].id; aba = "serv" }
     const o = aberta && D.obras.find(x => x.id === aberta);
     if (!o) { aberta = null; lista(); return }
-    $("#main").innerHTML = head(`<button class="btn sm ghost" id="pmVolta" aria-label="Voltar para a lista" style="margin-right:6px">←</button>${esc(o.nome)}`, `${esc(cliente(o).name)} · ${o.fechada ? "Obra fechada" : "Ainda é orçamento"} · ${brl(total(o))}${!PUBM && o.autor ? ` · Feito por ${esc(o.autor)}${o.autorTel ? " · " + esc(o.autorTel) : ""}` : ""}`)
+    const acoesPub = PUBM ? `${D.obras.length > 1 ? `<select class="input" id="pmTroca" aria-label="Trocar de obra" style="max-width:220px">${D.obras.map(x => `<option value="${x.id}"${x.id === o.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select>` : ""}<button class="btn primary" id="pmNova">+ Nova obra</button>` : "";
+    $("#main").innerHTML = head(`${PUBM ? "" : `<button class="btn sm ghost" id="pmVolta" aria-label="Voltar para a lista" style="margin-right:6px">←</button>`}${esc(o.nome)}`, `${esc(cliente(o).name)} · ${o.fechada ? "Obra fechada" : "Ainda é orçamento"} · ${brl(total(o))}${!PUBM && o.autor ? ` · Feito por ${esc(o.autor)}${o.autorTel ? " · " + esc(o.autorTel) : ""}` : ""}`, acoesPub)
       + `<nav class="pm-tabs" id="pmAbas">${ABAS.map(([k, l]) => `<button data-a="${k}" class="${aba === k ? "on" : ""}">${l}</button>`).join("")}</nav><div id="pmBody"></div>`;
-    $("#pmVolta").onclick = () => { aberta = null; VIEWS.prc(); window.scrollTo(0, 0) };
+    if (PUBM) { $("#pmNova").onclick = novaForm; if ($("#pmTroca")) $("#pmTroca").onchange = e => { aberta = +e.target.value; aba = "serv"; relAv = null; avG = ""; avQ = ""; VIEWS.prc(); window.scrollTo(0, 0) } }
+    else $("#pmVolta").onclick = () => { aberta = null; VIEWS.prc(); window.scrollTo(0, 0) };
     $$("#pmAbas button").forEach(b => b.onclick = () => { aba = b.dataset.a; VIEWS.prc() });
     ({ serv: tabServ, orc: tabOrc, av: tabAv, rel: tabRel, pre: tabPre })[aba](o);
   };
