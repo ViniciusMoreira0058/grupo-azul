@@ -137,7 +137,7 @@
     const fech = ob.filter(o => o.fechada), orc = ob.filter(o => !o.fechada);
     const aMedir = fech.reduce((t, o) => t + total(o) - medidoAte(o, o.av.length - 1), 0);
     const naoLanc = fech.reduce((t, o) => t + o.av.reduce((s, a, i) => s + (o.lanc[a.id] ? 0 : medidoAte(o, i) - medidoAte(o, i - 1)), 0), 0);
-    $("#main").innerHTML = head("Precificação e medição", "Cada obra tem a sua equipe, os seus serviços e as suas medições.", `<button class="btn primary" id="pmNova">+ Nova obra</button>`) + `
+    $("#main").innerHTML = head("Precificação e medição", "Cada obra tem a sua equipe, os seus serviços e as suas medições.", `<button class="btn" id="pmLink">🔗 Copiar link</button><button class="btn primary" id="pmNova">+ Nova obra</button>`) + `
   <div class="grid kpis" style="margin-bottom:14px">
    <div class="card kpi"><div class="eyebrow">Obras fechadas</div><div class="v num">${fech.length}</div><div class="d">${brl0(fech.reduce((t, o) => t + total(o), 0))} contratados</div></div>
    <div class="card kpi"><div class="eyebrow">Orçamentos</div><div class="v num">${orc.length}</div><div class="d">${brl0(orc.reduce((t, o) => t + total(o), 0))} aguardando</div></div>
@@ -147,6 +147,11 @@
   ${[["Obras", fech, "Nenhuma obra fechada ainda. Quando o cliente aprovar, marque “Sim, fechada” no orçamento da obra."], ["Orçamentos", orc, "Nenhum orçamento em aberto."]].map(([t, l, vazio]) => `<div class="pm-sec">${t} · ${l.length}</div>
   <div class="card"><div class="list">${l.map(o => { const tt = total(o), m = medidoAte(o, o.av.length - 1); return `<div class="row click" data-o="${o.id}"><span class="ev-ic">📐</span><div class="grow"><div class="t">${esc(o.nome)}</div><div class="s">${esc(clientById(o.cli).name)} · ${o.serv.length} serviços · ${dias(totalDias(o))} dias${o.av.length ? " · " + o.av.length + (o.av.length === 1 ? " medição" : " medições") : ""}</div>${o.fechada ? `<div class="pm-bar" style="margin-top:6px;max-width:260px"><i style="width:${tt ? m / tt * 100 : 0}%"></i></div>` : ""}</div><div style="text-align:right"><b class="num">${brl0(tt)}</b><div class="s">${o.fechada ? pct(tt ? m / tt : 0) + " medido" : o.serv.length ? "orçamento" : "comece em Equipe e serviços"}</div></div></div>` }).join("") || `<p class="s" style="margin:0">${vazio}</p>`}</div></div>`).join("")}`;
     $("#pmNova").onclick = novaForm;
+    $("#pmLink").onclick = async () => {
+      const url = location.origin + "/medicao" + (DEMO ? "?demo=1" : "");
+      try { await navigator.clipboard.writeText(url); toast("Link copiado: " + url) }
+      catch (e) { const i = document.createElement("textarea"); i.value = url; document.body.appendChild(i); i.select(); try { document.execCommand("copy"); toast("Link copiado: " + url) } catch (e2) { toast(url) } i.remove() }
+    };
     $$("#main [data-o]").forEach(r => r.onclick = () => { aberta = +r.dataset.o; aba = "serv"; relAv = null; avG = ""; avQ = ""; VIEWS.prc(); window.scrollTo(0, 0) });
   }
   function novaForm() {
