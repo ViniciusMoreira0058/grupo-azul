@@ -31,9 +31,10 @@
   }
   // link público (/medicao → ?m=1): sem login, a pessoa só informa nome e WhatsApp
   const PUBM = typeof PUB !== "undefined" && PUB, PKEY = "ga-medicao-pessoa", CKEY = "ga-medicao-chave";
-  let pessoa = null, falta011 = false;
+  let pessoa = null, falta011 = false, porTel = true; // porTel: SQL 012 rodado (obras achadas pelo WhatsApp)
   const chave = () => { let c = null; try { c = localStorage.getItem(CKEY) } catch (e) { } if (!c) { c = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, x => (x ^ Math.random() * 16 >> x / 4).toString(16))); try { localStorage.setItem(CKEY, c) } catch (e) { } } return c };
-  const rpcSalvar = o => live(sb.rpc("ga_med_pub_salvar", { p_chave: chave(), p_id: o.id || null, p_nome: o.nome, p_autor: pessoa.nome, p_tel: pessoa.tel, p_dados: o }));
+  const rpcSalvar = o => live(porTel ? sb.rpc("ga_med_tel_salvar", { p_tel: pessoa.tel, p_id: o.id || null, p_nome: o.nome, p_autor: pessoa.nome, p_dados: o }) : sb.rpc("ga_med_pub_salvar", { p_chave: chave(), p_id: o.id || null, p_nome: o.nome, p_autor: pessoa.nome, p_tel: pessoa.tel, p_dados: o }));
+  const soDig = t => { const d = String(t || "").replace(/\D/g, ""); return d.length >= 12 && d.startsWith("55") ? d.slice(2) : d };
   async function salvarPub() {
     for (const o of D.obras) {
       const j = JSON.stringify(o); if (snap[o.id] === j) continue;
@@ -255,7 +256,7 @@
     $$("[data-rx]").forEach(b => twoStep(b, "Tirar mesmo?", () => muda(() => { const id = b.dataset.rx; o.rec = o.rec.filter(r => r.id !== id); o.serv.forEach(s => s.equipe = s.equipe.filter(x => x !== id)) })));
     $("#rNovo").onclick = () => recForm(o);
     twoStep($("#oDel"), "Toque de novo para excluir a obra e as medições", async () => {
-      if (!DEMO) { try { await live(PUBM ? sb.rpc("ga_med_pub_excluir", { p_chave: chave(), p_id: o.id }) : sb.from("ga_medicoes").delete().eq("id", o.id)) } catch (e) { toast("Não foi possível excluir. " + friendly(e)); return } }
+      if (!DEMO) { try { await live(PUBM ? (porTel ? sb.rpc("ga_med_tel_excluir", { p_tel: pessoa.tel, p_id: o.id }) : sb.rpc("ga_med_pub_excluir", { p_chave: chave(), p_id: o.id })) : sb.from("ga_medicoes").delete().eq("id", o.id)) } catch (e) { toast("Não foi possível excluir. " + friendly(e)); return } }
       D.obras = D.obras.filter(x => x.id !== o.id); delete snap[o.id]; if (DEMO) salvar(); aberta = null; VIEWS.prc(); toast("Obra excluída");
     });
     $("#mAdd").onclick = () => { const n = $("#mN").value.trim(); if (!n) { toast("Escreva o nome do cômodo."); $("#mN").focus(); return } const q = MODELO.map((_, i) => $(`[data-mc="${i}"]`).checked); if (!q.some(Boolean)) { toast("Marque pelo menos um serviço."); return } muda(() => addComodo(o, n, q)); toast(`${n} adicionado`) };
@@ -475,14 +476,15 @@
    <div class="field"><label for="ppT">WhatsApp com DDD</label><input class="input" id="ppT" type="tel" autocomplete="tel" value="${esc(p.tel || "")}" placeholder="(11) 99999-9999"></div>
    <p class="s form-err" id="ppErr" hidden></p>
    <button class="btn primary" id="ppGo">Começar</button>
-   <p class="s" style="margin:0">Suas obras ficam salvas e só aparecem neste aparelho. O Grupo Azul vê o seu nome e WhatsApp junto das obras que você criar.</p></div>`;
+   <p class="s" style="margin:0">Suas obras ficam salvas no seu WhatsApp: em outro celular, é só digitar o mesmo número para ver tudo de novo. O Grupo Azul vê o seu nome e WhatsApp junto das obras que você criar.</p></div>`;
     const go_ = () => {
       const nome = $("#ppN").value.trim().replace(/\s+/g, " "), tel = $("#ppT").value.trim(), dig = tel.replace(/\D/g, "");
       const err = m => { $("#ppErr").textContent = m; $("#ppErr").hidden = false };
       if (nome.length < 2) return err("Escreva o seu nome.");
       if (dig.length < 10 || dig.length > 13) return err("Escreva o WhatsApp com DDD.");
+      const mesmoTel = pessoa && soDig(pessoa.tel) === soDig(tel), trocouNome = mesmoTel && pessoa.nome !== nome && D && D.obras.length;
       pessoa = { nome, tel }; try { localStorage.setItem(PKEY, JSON.stringify(pessoa)) } catch (e) { }
-      const mudou = D && D.obras.length; entrarPub().then(() => { if (mudou && !DEMO) { D.obras.forEach(o => { o.autor = nome; o.autorTel = tel; snap[o.id] = "" }); salvarPub() } });
+      entrarPub().then(() => { if (trocouNome && !DEMO) { D.obras.forEach(o => { o.autor = nome; o.autorTel = tel; snap[o.id] = "" }); salvarPub() } });
     };
     $("#ppGo").onclick = go_; $("#ppT").onkeydown = e => { if (e.key === "Enter") go_() };
   }
@@ -491,7 +493,11 @@
     const av = $("#topAvatar"); av.textContent = me.ini; av.title = `${pessoa.nome} · trocar`; av.style.cursor = "pointer"; av.onclick = telaPessoa;
     if (!DEMO) {
       splashShow();
-      try { const rows = await live(sb.rpc("ga_med_pub_listar", { p_chave: chave() })); D = { obras: (rows || []).map(r => Object.assign({ av: [], serv: [], rec: [], lanc: {} }, r.dados || {}, { id: r.id, nome: r.nome })) }; snap = {}; D.obras.forEach(o => snap[o.id] = JSON.stringify(o)); falta011 = false }
+      try {
+        let rows;
+        try { rows = await live(sb.rpc("ga_med_tel_listar", { p_tel: pessoa.tel })); porTel = true }
+        catch (e) { console.warn("012 ainda não rodou?", e); porTel = false; rows = await live(sb.rpc("ga_med_pub_listar", { p_chave: chave() })) }
+        D = { obras: (rows || []).map(r => Object.assign({ av: [], serv: [], rec: [], lanc: {} }, r.dados || {}, { id: r.id, nome: r.nome })) }; snap = {}; D.obras.forEach(o => snap[o.id] = JSON.stringify(o)); falta011 = false }
       catch (e) { console.warn("011 ainda não rodou?", e); falta011 = true; D = { obras: [] } }
       splashHide();
     } else dados();
