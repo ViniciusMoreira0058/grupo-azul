@@ -27,6 +27,8 @@ const contatoEmpresa = () => [EMPRESA.site, EMPRESA.telefone, EMPRESA.email].fil
 const DEMO = !SUPABASE_URL || !SUPABASE_KEY || new URLSearchParams(location.search).has("demo");
 // na demonstração os dados da empresa ficam só neste aparelho; no app real vêm da tabela ga_empresa
 if (DEMO) { try { Object.assign(EMPRESA, JSON.parse(localStorage.getItem("ga-empresa-demo") || "{}")) } catch (e) { } }
+// link público da Precificação e medição (/medicao → ?m=1): abre sem login (precos.js cuida)
+const PUB = new URLSearchParams(location.search).has("m");
 const sb = DEMO ? null : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const BUCKET = "ga-arquivos";
 const LOGO_DARK = "assets/logo-dark.png";
@@ -1485,8 +1487,8 @@ $("#login").addEventListener("pointermove", e => { if (reduced()) return; const 
 
 /* ---------- início ---------- */
 setAuthMode("login"); showLogin();
-if (DEMO) splashHide();
-if (!DEMO) {
+if (DEMO || PUB) splashHide();
+if (!DEMO && !PUB) {
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === "PASSWORD_RECOVERY") { setAuthMode("newpass"); return }
     if (ev === "SIGNED_IN" && session && !me && authMode !== "newpass") setTimeout(start, 0);
