@@ -5,9 +5,9 @@
    3 · Controle de avanço → % acumulado de cada serviço em cada medição
    4 · Relatório por medição → o que cobrar nesta medição (com caução), PDF, lança a receber
    5 · Prestadores        → o que cada pessoa já tem medido e o saldo
-   Por enquanto só na demonstração (?demo=1): salva no navegador. */
+   Demonstração: salva no navegador. App real: tabela ga_medicoes (supabase/010_medicoes.sql),
+   só para o administrador. Link direto: /medicao abre o app nesta aba. */
 (() => {
-  if (!DEMO) return;
 
   const KEY = "ga-medicao-demo";
   const INSS = { nenhuma: "Sem retenção de INSS", empresa: "Retenção só da empresa (11% da nota)", prest: "Retenção da empresa e dos prestadores" };
@@ -17,7 +17,19 @@
 
   let D = null, aberta = null, aba = "serv", vistaOrc = "comodo", vistaRel = "comodo", relAv = null, avG = "", avQ = "";
   const criadosL = [], criadosQ = [];
-  const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(D)) } catch (e) { } };
+  // app real: guarda cada obra numa linha de ga_medicoes; só grava as que mudaram
+  let falta010 = false, snap = {}, pend = 0;
+  const linha = o => ({ nome: o.nome, cliente_id: o.cli || null, dados: o, atualizado_em: new Date().toISOString() });
+  async function salvarReal() {
+    for (const o of D.obras) {
+      const j = JSON.stringify(o); if (snap[o.id] === j) continue;
+      pend++;
+      try { await live(sb.from("ga_medicoes").update(linha(o)).eq("id", o.id)); snap[o.id] = j }
+      catch (e) { console.error(e); toast("Não foi possível salvar. " + friendly(e)) }
+      finally { pend-- }
+    }
+  }
+  const salvar = () => { if (!DEMO) { salvarReal(); return } try { localStorage.setItem(KEY, JSON.stringify(D)) } catch (e) { } };
   const num = v => (+String(v).replace(",", ".")) || 0;
   const pct = v => (Math.round(v * 1000) / 10).toLocaleString("pt-BR") + "%";
   const dias = v => (+v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
@@ -25,6 +37,7 @@
 
   function dados() {
     if (D) return D;
+    if (!DEMO) return (D = { obras: [] });
     try { D = JSON.parse(localStorage.getItem(KEY) || "null") } catch (e) { D = null }
     if (!D || !D.obras) { D = { obras: [] }; semear(); salvar() }
     return D;
@@ -108,6 +121,7 @@
   /* ---------- tela ---------- */
   VIEWS.prc = () => {
     dados();
+    if (!DEMO && falta010) { $("#main").innerHTML = head("Precificação e medição", "Orçamento e medição das obras") + `<div class="card"><h2>Quase pronto</h2><p class="s" style="margin:6px 0 0">Para usar esta parte, rode o arquivo <b>010_medicoes.sql</b> no SQL Editor do Supabase.</p></div>`; return }
     const o = aberta && D.obras.find(x => x.id === aberta);
     if (!o) { aberta = null; lista(); return }
     $("#main").innerHTML = head(`<button class="btn sm ghost" id="pmVolta" aria-label="Voltar para a lista" style="margin-right:6px">←</button>${esc(o.nome)}`, `${esc(clientById(o.cli).name)} · ${o.fechada ? "Obra fechada" : "Ainda é orçamento"} · ${brl(total(o))}`)
@@ -142,7 +156,16 @@
   <div class="field"><label for="noC">Cliente / construtora</label><select class="input" id="noC">${clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
   <p class="s" style="margin:0">A equipe já começa com os funcionários de campo e a diária de cada um. Depois é só ajustar.</p>
   <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-close>Cancelar</button><button class="btn primary" id="noGo">Criar obra</button></div>`);
-    $("#noGo").onclick = () => { const n = $("#noN").value.trim() || "Obra " + String(D.obras.length + 1).padStart(2, "0"); const o = novaObra(n, +$("#noC").value); D.obras.push(o); salvar(); closeModal(); aberta = o.id; aba = "serv"; VIEWS.prc(); window.scrollTo(0, 0) };
+    $("#noGo").onclick = async () => {
+      const n = $("#noN").value.trim() || "Obra " + String(D.obras.length + 1).padStart(2, "0"), o = novaObra(n, +$("#noC").value);
+      if (DEMO) { D.obras.push(o); salvar() }
+      else {
+        const b = $("#noGo"); b.disabled = true;
+        try { const r = await live(sb.from("ga_medicoes").insert({ nome: o.nome, cliente_id: o.cli, dados: o }).select("id").single()); o.id = r.id; D.obras.push(o); snap[o.id] = ""; await salvarReal() }
+        catch (e) { console.error(e); toast("Não foi possível criar. " + friendly(e)); b.disabled = false; return }
+      }
+      closeModal(); aberta = o.id; aba = "serv"; VIEWS.prc(); window.scrollTo(0, 0);
+    };
   }
 
   /* ---------- 1 · Equipe e serviços ---------- */
@@ -187,7 +210,8 @@
    ${o.serv.length ? `<tr class="tot"><td colspan="4">Total · ${dias(totalDias(o))} dias</td><td class="r num">${brl(custoT(o))}</td><td class="r num">${brl(total(o))}</td><td></td></tr>` : ""}
    </tbody></table></div>
    <p class="s" style="margin:10px 0 0">Diárias: dias × diária de cada pessoa da equipe. Empreitada: valor fechado, dividido entre a equipe. Valor ao cliente = custo + ${o.marg}% de margem, com ${o.imp}% de imposto${o.inss === "nenhuma" ? "" : " e os 11% de INSS retido"} já embutidos.</p>
-  </div>`;
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="oDel">🗑 Excluir esta obra</button></div>`;
     const on = (sel, ev, fn) => $$(sel).forEach(el => el[ev] = () => muda(() => fn(el)));
     on("#oN", "onchange", el => o.nome = el.value.trim() || o.nome); on("#oC", "onchange", el => o.cli = +el.value);
     [["#oI", "imp"], ["#oM", "marg"], ["#oCa", "caucao"], ["#oS", "diasSem"], ["#oMe", "diasMes"]].forEach(([s, k]) => on(s, "onchange", el => o[k] = num(el.value)));
@@ -198,6 +222,10 @@
     on("[data-rr]", "onchange", el => o.rec.forEach(r => r.resp = r.id === el.dataset.rr));
     $$("[data-rx]").forEach(b => twoStep(b, "Tirar mesmo?", () => muda(() => { const id = b.dataset.rx; o.rec = o.rec.filter(r => r.id !== id); o.serv.forEach(s => s.equipe = s.equipe.filter(x => x !== id)) })));
     $("#rNovo").onclick = () => recForm(o);
+    twoStep($("#oDel"), "Toque de novo para excluir a obra e as medições", async () => {
+      if (!DEMO) { try { await live(sb.from("ga_medicoes").delete().eq("id", o.id)) } catch (e) { toast("Não foi possível excluir. " + friendly(e)); return } }
+      D.obras = D.obras.filter(x => x.id !== o.id); delete snap[o.id]; if (DEMO) salvar(); aberta = null; VIEWS.prc(); toast("Obra excluída");
+    });
     $("#mAdd").onclick = () => { const n = $("#mN").value.trim(); if (!n) { toast("Escreva o nome do cômodo."); $("#mN").focus(); return } const q = MODELO.map((_, i) => $(`[data-mc="${i}"]`).checked); if (!q.some(Boolean)) { toast("Marque pelo menos um serviço."); return } muda(() => addComodo(o, n, q)); toast(`${n} adicionado`) };
     $("#gAdd").onclick = () => { const n = $("#gN").value.trim(); if (!n) { toast("Escolha ou escreva o serviço."); $("#gN").focus(); return } muda(() => addGeral(o, n, num($("#gD").value))) };
     on("[data-gn]", "onchange", el => { const novo = el.value.trim(); if (novo) o.serv.forEach(s => { if (s.grupo === el.dataset.gn) s.grupo = novo }) });
@@ -279,7 +307,9 @@
     $("#oQ").onclick = () => {
       if (semServ()) return;
       const q = { id: nextId(quotes), n: nextQuoteNumber(), client: o.cli, date: HOJE, status: o.fechada ? "Aprovado" : "Rascunho", title: o.nome, items: linhasOrc(o, vistaOrc).map(([n, v]) => [n, 1, Math.round(v * 100) / 100]), note: `Valores de mão de obra de execução, com impostos inclusos. Prazo estimado de ${dias(totalDias(o))} dias de trabalho.` };
-      quotes.unshift(q); criadosQ.push(q); toast(`Orçamento ${q.n} criado`); pdfPreview(q);
+      if (DEMO) { quotes.unshift(q); criadosQ.push(q); toast(`Orçamento ${q.n} criado`); pdfPreview(q); return }
+      act(async () => { await live(sb.from("ga_orcamentos").insert({ numero: q.n, cliente_id: q.client, data: q.date, status: q.status, titulo: q.title, itens: q.items, nota: q.note })) }, `Orçamento ${q.n} criado`)
+        .then(ok => { if (ok) pdfPreview(quotes.find(x => x.n === q.n)) });
     };
   }
 
@@ -342,7 +372,9 @@
     const bl = $("#rL"); if (bl) bl.onclick = () => {
       const c = clientById(o.cli), ob = obras.find(x => x.client === o.cli);
       const L = { id: nextId(lanc), type: "in", d: HOJE, desc: `${a.nome} · ${o.nome}`, cat: "Obra", who: c.contact || c.name, obra: ob ? ob.id : null, pay: "Boleto", v: Math.round(R.receber * 100) / 100, paid: false };
-      lanc.push(L); criadosL.push(L); muda(() => o.lanc[a.id] = true); toast(`${brl(L.v)} lançado a receber no Financeiro`);
+      if (DEMO) { lanc.push(L); criadosL.push(L); muda(() => o.lanc[a.id] = true); toast(`${brl(L.v)} lançado a receber no Financeiro`); return }
+      bl.disabled = true;
+      act(async () => { await live(sb.from("ga_lancamentos").insert({ tipo: "in", data: L.d, descricao: L.desc, categoria: L.cat, quem: L.who, obra_id: L.obra, forma: L.pay, valor: L.v, pago: false })); o.lanc[a.id] = true; await salvarReal() }, `${brl(L.v)} lançado a receber no Financeiro`);
     };
   }
 
@@ -380,8 +412,20 @@
   const _loadDemo = loadDemo;
   loadDemo = () => { _loadDemo(); dados(); criadosL.forEach(l => { l.id = nextId(lanc); lanc.push(l) }); criadosQ.forEach(q => { q.id = nextId(quotes); quotes.unshift(q) }) };
 
+  // app real: carrega as obras medidas junto com o resto (só admin)
+  const _reload = reload;
+  reload = async () => {
+    await _reload();
+    if (DEMO || me.role !== "admin" || pend) return;
+    try {
+      const rows = await sel("ga_medicoes");
+      D = { obras: rows.map(r => Object.assign({ av: [], serv: [], rec: [], lanc: {} }, r.dados || {}, { id: r.id, nome: r.nome, cli: r.cliente_id })) };
+      snap = {}; D.obras.forEach(o => snap[o.id] = JSON.stringify(o)); falta010 = false;
+    } catch (e) { console.warn("010 ainda não rodou?", e); falta010 = true; D = { obras: [] } }
+  };
+
   /* ---------- menu ---------- */
   ICON.prc = '<path d="M3 17 17 3l4 4L7 21H3z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>';
   PAGES.splice(PAGES.findIndex(p => p[0] === "orc"), 0, ["prc", "Precificação e medição"]);
-  ALLOWED.admin.push("prc"); ALLOWED.fin.push("prc");
+  ALLOWED.admin.push("prc"); if (DEMO) ALLOWED.fin.push("prc"); // no app real só o administrador (tem as diárias)
 })();
