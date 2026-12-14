@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="site.css?v=1">
+<link rel="stylesheet" href="site.css?v=2">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Plumber","name":"Grupo Azul Hidráulica","alternateName":"Grupo Azul Instalações Hidráulicas","description":"Instalações hidráulicas de alto padrão com sistema Manifold e tecnologia PEX.","url":"https://grupo-azul-site.vercel.app/","logo":"https://grupo-azul-site.vercel.app/img/logo.png","image":"https://grupo-azul-site.vercel.app/img/og.png","telephone":"+55-16-99246-3857","address":{"@type":"PostalAddress","addressLocality":"Franca","addressRegion":"SP","addressCountry":"BR"},"areaServed":[{"@type":"Country","name":"Brasil"},{"@type":"City","name":"Franca"},{"@type":"City","name":"Valença"},{"@type":"City","name":"Pouso Alegre"},{"@type":"City","name":"Rio de Janeiro"}],"sameAs":["https://instagram.com/grupoazulhidraulica"],"knowsAbout":["Sistema Manifold","Tubulação PEX","Instalações hidráulicas","Esgoto","Teste de estanqueidade","Steel Frame"]}
 </script>
@@ -96,41 +96,8 @@
       </ul>
     </div>
     <div class="wall-view reveal" id="wallView">
-      <svg class="wall-svg wall-open" viewBox="0 0 600 640" role="img" aria-label="Parede aberta: tubulação azul e vermelha ligada ao painel Manifold">
-        <defs>
-          <pattern id="brick" width="60" height="30" patternUnits="userSpaceOnUse"><rect width="60" height="30" fill="#141a22"/><path d="M0 0H60M0 15H60M30 0V15M0 15V30M60 15V30" stroke="#1d2530" stroke-width="2"/></pattern>
-          <linearGradient id="pipeB" x1="0" x2="1"><stop offset="0" stop-color="#5AAEE6"/><stop offset="1" stop-color="#3A7BD5"/></linearGradient>
-          <linearGradient id="pipeR" x1="0" x2="1"><stop offset="0" stop-color="#ff8a6b"/><stop offset="1" stop-color="#e2523b"/></linearGradient>
-        </defs>
-        <rect width="600" height="640" fill="url(#brick)"/>
-        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <g stroke="url(#pipeB)" stroke-width="9">
-            <path d="M120 560V470H150V150H220"/><path d="M120 560V500H260V320H330"/><path d="M120 560V530H410V210H470"/>
-          </g>
-          <g stroke="url(#pipeR)" stroke-width="9">
-            <path d="M160 560V485H180V175H220"/><path d="M160 560V515H285V345H330"/><path d="M160 560V545H435V235H470"/>
-          </g>
-        </g>
-        <g>
-          <rect x="70" y="548" width="150" height="62" rx="8" fill="#0e141c" stroke="#5AAEE6" stroke-width="2"/>
-          <text x="145" y="585" text-anchor="middle" fill="#cfe3f7" font-family="Manrope" font-weight="700" font-size="15" letter-spacing="2">MANIFOLD</text>
-        </g>
-        <g fill="#cfe3f7" font-family="Manrope" font-size="13" font-weight="600">
-          <circle cx="220" cy="162" r="7" fill="#e9f3fc"/><text x="234" y="167">Chuveiro</text>
-          <circle cx="330" cy="332" r="7" fill="#e9f3fc"/><text x="344" y="337">Lavatório</text>
-          <circle cx="470" cy="222" r="7" fill="#e9f3fc"/><text x="430" y="200">Banheira</text>
-        </g>
-      </svg>
-      <div class="wall-closed" id="wallClosed" aria-hidden="true">
-        <svg class="wall-svg" viewBox="0 0 600 640" preserveAspectRatio="xMidYMid slice">
-          <defs><pattern id="tile" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#e8e4dc"/><rect x="0.5" y="0.5" width="99" height="99" fill="none" stroke="#d3cec4" stroke-width="1.2"/></pattern>
-          <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-          <rect width="600" height="640" fill="url(#tile)"/>
-          <rect width="600" height="640" fill="url(#light)"/>
-          <g fill="#b9b3a7"><rect x="196" y="140" width="48" height="10" rx="5"/><circle cx="220" cy="190" r="14" fill="none" stroke="#b9b3a7" stroke-width="5"/>
-          <rect x="300" y="318" width="70" height="18" rx="9"/><rect x="440" y="208" width="60" height="16" rx="8"/></g>
-        </svg>
-      </div>
+      <img class="wall-img" src="img/parede-aberta.webp" width="1200" height="1020" alt="Parede aberta: tubulação PEX azul e vermelha saindo do painel Manifold para a cuba, a bacia e o chuveiro" loading="lazy">
+      <div class="wall-closed" id="wallClosed" aria-hidden="true"><img class="wall-img" src="img/parede-acabamento.webp" width="1200" height="1020" alt="" loading="lazy"></div>
       <div class="wall-handle" id="wallHandle" aria-hidden="true"><span>⇆</span></div>
       <input class="wall-range" id="wallRange" type="range" min="0" max="100" value="55" aria-label="Abrir a parede">
       <div class="wall-tags" aria-hidden="true"><span>Acabamento</span><span>Por dentro</span></div>
@@ -164,14 +131,7 @@
         </ul>
         <button class="btn btn-primary reveal" data-assist data-svc="Sistema Manifold">Quero Manifold na minha obra</button>
       </div>
-      <div class="mf-art reveal" aria-hidden="true">
-        <svg viewBox="0 0 520 460" id="mfSvg">
-          <g class="mf-lines" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></g>
-          <rect x="40" y="370" width="440" height="56" rx="10" fill="#0c131c" stroke="#3A7BD5" stroke-width="2"/>
-          <text x="260" y="404" text-anchor="middle" fill="#cfe3f7" font-family="Josefin Sans" font-weight="700" font-size="18" letter-spacing="6">MANIFOLD</text>
-          <g class="mf-labels" fill="#9fb6cc" font-family="Manrope" font-size="12" font-weight="700" letter-spacing="1"></g>
-        </svg>
-      </div>
+      <div class="mf-art reveal"><img src="img/manifold.webp" width="1100" height="1000" alt="Painel Manifold com registros de latão: uma linha de água quente e uma de água fria para cada ambiente, todas etiquetadas" loading="lazy"></div>
     </div>
   </section>
 
@@ -241,6 +201,7 @@
   </div>
 </div>
 
-<script src="site.js?v=1" defer></script>
+<script src="site.js?v=2" defer></script>
+<script type="module" src="hero3d.js?v=1"></script>
 </body>
 </html>
