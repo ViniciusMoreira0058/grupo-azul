@@ -37,7 +37,7 @@
 
   /* ---------- manifold (desenho) ---------- */
   (() => {
-    const svg = $("#mfSvg"), gL = svg.querySelector(".mf-lines"), gT = svg.querySelector(".mf-labels");
+    const svg = $("#mfSvg"); if (!svg) return; const gL = svg.querySelector(".mf-lines"), gT = svg.querySelector(".mf-labels");
     const pts = [["CHUVEIRO", 1], ["LAVATÓRIO", 0], ["BACIA", 0], ["CHUVEIRO 2", 1], ["COZINHA", 0], ["BANHEIRA", 1], ["LAVANDERIA", 0], ["JARDIM", 0]];
     const NS = "http://www.w3.org/2000/svg";
     pts.forEach(([nome, quente], i) => {
@@ -203,10 +203,11 @@
     P = progresso(); Ps += (P - Ps) * (REDUZ ? 1 : .12); const p = Ps;
     // textos
     const faixa = (a, b, f = .05) => sm(a - f, a, p) * (1 - sm(b, b + f, p));
-    const ops = [1 - sm(.06, .14, p), faixa(.2, .32), faixa(.42, .54), sm(.66, .74, p)];
+    const ops = [1 - sm(.06, .14, p), faixa(.2, .32), faixa(.47, .6), sm(.76, .84, p)];
     L.forEach((el, i) => { el.style.opacity = ops[i]; el.style.transform = `translateY(${(1 - ops[i]) * (i === 0 ? -30 : 30)}px)` });
     const pct = Math.round(P * 100); depthNum.textContent = pct; depthBar.style.width = pct + "%";
 
+    if (window.__hero3d) return;
     cx.clearRect(0, 0, W, H);
     const A = 1 - sm(.36, .5, p);            // superfície
     const B = sm(.34, .48, p) * (1 - sm(.66, .8, p)); // embaixo d'água
