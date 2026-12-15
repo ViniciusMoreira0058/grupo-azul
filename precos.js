@@ -15,7 +15,7 @@
   const GERAIS = ["Prumada de água fria", "Prumada de água quente", "Barrilete", "Instalação de aquecedor", "Instalação de pressurizador", "Teste de estanqueidade", "Ligação de louças e metais"];
   const ABAS = [["serv", "1 · Equipe e serviços"], ["orc", "2 · Orçamento"], ["av", "3 · Controle de avanço"], ["rel", "4 · Relatório por medição"], ["pre", "5 · Prestadores"]];
 
-  let D = null, aberta = null, aba = "serv", vistaOrc = "comodo", vistaRel = "comodo", relAv = null, avG = "", avQ = "";
+  let D = null, aberta = null, aba = "serv", vistaRel = "comodo", relAv = null, avG = "", avQ = "";
   const criadosL = [], criadosQ = [];
   // app real: guarda cada obra numa linha de ga_medicoes; só grava as que mudaram
   let falta010 = false, snap = {}, pend = 0;
@@ -112,6 +112,12 @@
   .pm-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;font-weight:700;color:var(--muted);white-space:nowrap}
   .pm-tabs button.on{color:var(--fg);border-bottom-color:#3A7BD5}
   .pm-card{border-top:3px solid #3A7BD5}
+  .paper .escopo{display:grid;gap:10px}
+  .paper .esc-h{font-weight:800;color:#0a3f8c;font-size:12.5px;display:flex;gap:8px;align-items:baseline;border-bottom:1px solid #e3e8ef;padding-bottom:3px}
+  .paper .esc-h span{font-family:var(--f-display);color:#3a7bd5;font-size:11px}
+  .paper .escopo ul{margin:6px 0 0;padding-left:18px;columns:2;column-gap:24px}
+  .paper .escopo li{break-inside:avoid;margin:0 0 3px}
+  .paper .escopo li::marker{color:#3a7bd5}
   .pm-sec{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
   .pm-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .pm-kv .k{border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -312,20 +318,32 @@
   const seg = (id, val, ops) => `<div class="pm-seg" id="${id}">${ops.map(([k, l]) => `<button data-v="${k}" class="${val === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
 
   /* ---------- 2 · Orçamento ---------- */
-  function linhasOrc(o, vista) {
-    if (vista === "comodo") return grupos(o).map(g => [g, o.serv.filter(s => s.grupo === g).reduce((t, s) => t + valor(o, s), 0)]);
-    return grupos(o).flatMap(g => o.serv.filter(s => s.grupo === g).map(s => [`${g} · ${s.nome}`, valor(o, s)]));
+  // proposta comercial: só o escopo (etapas), o valor global e as condições. Nada de dias, diárias, custos, margem ou valor por item.
+  function escopo(o) {
+    return grupos(o).map(g => ({ g, itens: [...new Set(o.serv.filter(s => s.grupo === g).map(s => String(s.nome || "").trim()).filter(Boolean))] })).filter(x => x.itens.length);
   }
+  const escopoTexto = o => { const E = escopo(o), um = E.length === 1; return E.map((x, i) => (um ? "" : `${i + 1}. ${x.g}\n`) + x.itens.map(n => `${um ? "" : "   "}• ${n}`).join("\n")).join("\n") };
+  const condObs = o => `Valores de mão de obra de execução, com impostos inclusos. Prazo estimado de ${dias(Math.ceil(totalDias(o)))} dias de trabalho.${num(o.caucao) ? ` Caução contratual de ${o.caucao}% por medição, devolvida após o aceite final.` : ""}`;
   function papelOrc(o) {
-    const L = linhasOrc(o, vistaOrc), T = total(o);
-    return papel(o, "ORÇAMENTO", `<table><thead><tr><th>Item</th><th class="r">Valor</th></tr></thead><tbody>${L.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="r num">${brl(v)}</td></tr>`).join("")}</tbody></table>
-   <div class="tot num"><div class="g"><span>Total</span><span>${brl(T)}</span></div></div>`,
-      `<div><div class="lbl">Observações</div>Valores de mão de obra de execução, com impostos inclusos. Prazo estimado de ${dias(totalDias(o))} dias de trabalho.${num(o.caucao) ? ` Caução contratual de ${o.caucao}% por medição, devolvida após o aceite final.` : ""}</div>`);
+    const E = escopo(o), um = E.length === 1, c = cliente(o);
+    const lista = E.map((x, i) => `<div class="esc-g">${um ? "" : `<div class="esc-h"><span>${String(i + 1).padStart(2, "0")}</span>${esc(x.g)}</div>`}<ul>${x.itens.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>`).join("");
+    return `<div class="paper">
+  <div class="ph"><div class="lines bp-one" aria-hidden="true"></div><img src="${LOGO_DARK}" alt="${esc(EMPRESA.nome)}"><div class="doc"><b>PROPOSTA COMERCIAL</b>${esc(o.nome)}<br>Emitida em ${fd(HOJE)}<br>Válida por ${EMPRESA.validade} dias</div></div>
+  <div class="pb">
+   <div class="cols"><div><div class="lbl">Cliente</div><b>${esc(c.name)}</b>${c.contact ? "<br>" + esc(c.contact) : ""}${c.city ? "<br>" + esc(c.city) : ""}</div><div><div class="lbl">Obra</div><b>${esc(o.nome)}</b></div></div>
+   <div><div class="lbl">Escopo dos serviços</div><div class="escopo">${lista}</div></div>
+   <div class="tot num"><div class="g"><span>Valor global</span><span>${brl(total(o))}</span></div></div>
+   <div><div class="lbl">Condições comerciais</div>
+    <div class="cols"><div><b>Pagamento</b><br>${esc(EMPRESA.pagamento)}</div><div><b>Garantia</b><br>${esc(EMPRESA.garantia)}</div></div>
+    <p style="margin:10px 0 0">${esc(condObs(o))} Proposta válida por ${EMPRESA.validade} dias.</p></div>
+   ${EMPRESA.frase ? `<div class="frase">${esc(EMPRESA.frase)}</div>` : ""}
+   <div class="sign">${esc(EMPRESA.nome)}</div>
+  </div>${paperFoot(o.nome)}</div>`;
   }
   function tabOrc(o) {
     const base = total(o, "nenhuma");
-    $("#pmBody").innerHTML = `<p class="s" style="margin:0 0 12px">O documento que vai para o cliente ou a construtora: item e valor, com imposto.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${seg("oV", vistaOrc, [["comodo", "Por cômodo"], ["det", "Detalhado"]])}<span style="flex:1"></span>${PUBM ? "" : `<button class="btn" id="oQ">Salvar em Orçamentos</button>`}<button class="btn" id="oZ">📲 Enviar no WhatsApp</button><button class="btn primary" id="oP">Baixar PDF</button></div>
+    $("#pmBody").innerHTML = `<p class="s" style="margin:0 0 12px">A proposta que vai para o cliente ou a construtora: todas as etapas como escopo, o valor global e as condições. Dias, diárias, custos, margem e valores por serviço não aparecem.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><span style="flex:1"></span>${PUBM ? "" : `<button class="btn" id="oQ">Salvar em Orçamentos</button>`}<button class="btn" id="oZ">📲 Enviar no WhatsApp</button><button class="btn primary" id="oP">Baixar PDF</button></div>
   <div class="card pm-card"><h2 style="margin:0 0 8px">Valor conforme a retenção da construtora</h2>
    <div class="table-wrap"><table class="pm-t"><thead><tr><th>Cenário</th><th class="r">Valor da nota</th><th class="r">Diferença</th><th></th></tr></thead><tbody>
    ${Object.entries(INSS).map(([k, l]) => { const v = total(o, k); return `<tr><td>${l}</td><td class="r num">${o.serv.length ? brl(v) : "—"}</td><td class="r num">${k === "nenhuma" || !o.serv.length ? "—" : "+ " + brl(v - base)}</td><td class="r">${o.inss === k ? `<b>No orçamento</b>` : `<button class="btn sm" data-cen="${k}">Usar este</button>`}</td></tr>` }).join("")}
@@ -335,7 +353,6 @@
    <p class="s" style="margin:10px 0 0">Só para você, não sai no PDF. Com retenção, a nota sobe para você receber o mesmo líquido. Em “da empresa e dos prestadores” soma também 20% sobre o que recebe cada pessoa marcada em “Retém INSS”.</p>
   </div>
   <div class="paper-wrap" style="margin-top:14px">${o.serv.length ? papelOrc(o) : `<div class="card"><p class="s" style="margin:0">Obra sem serviços. Comece em Equipe e serviços.</p></div>`}</div>`;
-    $$("#oV button").forEach(b => b.onclick = () => { vistaOrc = b.dataset.v; redesenhar() });
     $$("[data-cen]").forEach(b => b.onclick = () => muda(() => o.inss = b.dataset.cen));
     $$("#oF button").forEach(b => b.onclick = () => muda(() => o.fechada = b.dataset.v === "s"));
     const semServ = () => { if (!o.serv.length) { toast("Adicione os serviços primeiro."); return true } return false };
@@ -343,7 +360,7 @@
     $("#oZ").onclick = () => { if (!semServ()) zap(o, papelOrc(o), `Orcamento - ${o.nome}`, `Olá, tudo bem? Segue o orçamento do Grupo Azul para a obra ${o.nome}: total de ${brl(total(o))}. Qualquer dúvida estou à disposição.`) };
     if ($("#oQ")) $("#oQ").onclick = () => {
       if (semServ()) return;
-      const q = { id: nextId(quotes), n: nextQuoteNumber(), client: o.cli, date: HOJE, status: o.fechada ? "Aprovado" : "Rascunho", title: o.nome, items: linhasOrc(o, vistaOrc).map(([n, v]) => [n, 1, Math.round(v * 100) / 100]), note: `Valores de mão de obra de execução, com impostos inclusos. Prazo estimado de ${dias(totalDias(o))} dias de trabalho.` };
+      const q = { id: nextId(quotes), n: nextQuoteNumber(), client: o.cli, date: HOJE, status: o.fechada ? "Aprovado" : "Rascunho", title: o.nome, items: [["Execução das instalações hidráulicas conforme escopo", 1, Math.round(total(o) * 100) / 100]], note: `Escopo dos serviços:\n${escopoTexto(o)}\n\n${condObs(o)}` };
       if (DEMO) { quotes.unshift(q); criadosQ.push(q); toast(`Orçamento ${q.n} criado`); pdfPreview(q); return }
       act(async () => { await live(sb.from("ga_orcamentos").insert({ numero: q.n, cliente_id: q.client, data: q.date, status: q.status, titulo: q.title, itens: q.items, nota: q.note })) }, `Orçamento ${q.n} criado`)
         .then(ok => { if (ok) pdfPreview(quotes.find(x => x.n === q.n)) });
